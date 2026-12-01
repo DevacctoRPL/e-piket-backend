@@ -12,10 +12,6 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-// ==========================================
-// 1. RATE LIMITER KHUSUS LOGIN (ANTI BRUTE-FORCE)
-// ==========================================
-
 type ipAttempt struct {
 	count     int
 	expiresAt time.Time
@@ -31,7 +27,7 @@ const (
 	blockDuration    = 15 * time.Minute
 )
 
-// LoginRateLimiter membatasi percobaan login maksimal 5 kali gagal per 15 menit per IP
+// LoginRateLimiter restricts repeated authentication failures to 5 attempts per 15 minutes per IP.
 func LoginRateLimiter() fiber.Handler {
 	return func(c fiber.Ctx) error {
 		ip := c.IP()
@@ -44,12 +40,12 @@ func LoginRateLimiter() fiber.Handler {
 				delete(loginAttempts, ip)
 				exists = false
 			} else if attempt.count >= maxLoginAttempts {
-				sisaDetik := int(time.Until(attempt.expiresAt).Seconds())
+				remainingSeconds := int(time.Until(attempt.expiresAt).Seconds())
 				mu.Unlock()
 				return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
 					"success":             false,
-					"message":             "Terlalu banyak percobaan login gagal. Silakan tunggu beberapa saat sebelum mencoba lagi.",
-					"retry_after_seconds": sisaDetik,
+					"message":             "Too many failed attempts. Please try again later.",
+					"retry_after_seconds": remainingSeconds,
 				})
 			}
 		}
@@ -59,7 +55,7 @@ func LoginRateLimiter() fiber.Handler {
 	}
 }
 
-// RecordFailedLogin mencatat kegagalan login untuk IP tertentu
+// RecordFailedLogin registers an authentication failure for a given client IP.
 func RecordFailedLogin(ip string) {
 	mu.Lock()
 	defer mu.Unlock()
@@ -76,19 +72,14 @@ func RecordFailedLogin(ip string) {
 	attempt.count++
 }
 
-// ResetLoginAttempts menghapus catatan gagal jika user berhasil login
+// ResetLoginAttempts clears the failure count upon successful authentication.
 func ResetLoginAttempts(ip string) {
 	mu.Lock()
 	defer mu.Unlock()
 	delete(loginAttempts, ip)
 }
 
-// ==========================================
-// 2. API KEY GUARD UNTUK ENDPOINT PUBLIC TOKEN
-// ==========================================
-
-// PresensiAPIKeyGuard mengamankan endpoint pengambilan token harian
-// Mendukung 2 cara: Header "X-API-Key" atau Query Parameter "?key="
+// PresensiAPIKeyGuard validates incoming API keys via the 'X-API-Key' header or '?key=' query parameter.
 func PresensiAPIKeyGuard() fiber.Handler {
 	return func(c fiber.Ctx) error {
 		expectedKey := "penus2026secret"
@@ -96,7 +87,6 @@ func PresensiAPIKeyGuard() fiber.Handler {
 			expectedKey = config.AppConfig.PresensiAPIKey
 		}
 
-		// Cek dari Header X-API-Key terlebih dahulu, jika kosong cek dari query ?key=
 		providedKey := strings.TrimSpace(c.Get("X-API-Key"))
 		if providedKey == "" {
 			providedKey = strings.TrimSpace(c.Query("key"))
@@ -105,15 +95,15 @@ func PresensiAPIKeyGuard() fiber.Handler {
 		if providedKey == "" {
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 				"success": false,
-				"message": "Akses ditolak: API Key diperlukan (gunakan header X-API-Key atau parameter ?key=)",
+				"message": "Access denied: API key required (use X-API-Key header or ?key= parameter)",
 			})
 		}
 
-		// Constant-time comparison untuk mencegah Timing Attack
+		// Constant-time comparison to prevent timing side-channel attacks
 		if subtle.ConstantTimeCompare([]byte(providedKey), []byte(expectedKey)) != 1 {
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 				"success": false,
-				"message": "Akses ditolak: API Key tidak valid",
+				"message": "Access denied: Invalid API key",
 			})
 		}
 
@@ -121,17 +111,14 @@ func PresensiAPIKeyGuard() fiber.Handler {
 	}
 }
 
-// ==========================================
-// 3. JWT AUTH MIDDLEWARE (SESI HARIAN)
-// ==========================================
-
+// JWTProtected verifies Bearer JWT tokens and enforces same-day expiration constraints.
 func JWTProtected() fiber.Handler {
 	return func(c fiber.Ctx) error {
 		authHeader := c.Get("Authorization")
 		if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 				"success": false,
-				"message": "Akses ditolak: Token sesi tidak ditemukan",
+				"message": "Access denied: Authorization token missing",
 			})
 		}
 
@@ -151,7 +138,7 @@ func JWTProtected() fiber.Handler {
 		if err != nil || !token.Valid {
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 				"success": false,
-				"message": "Sesi tidak valid atau sudah berakhir. Silakan login kembali dengan token hari ini.",
+				"message": "Session expired or invalid. Please re-authenticate using today's token.",
 			})
 		}
 
@@ -159,16 +146,16 @@ func JWTProtected() fiber.Handler {
 		if !ok {
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 				"success": false,
-				"message": "Klaim token tidak valid",
+				"message": "Malformed token claims",
 			})
 		}
 
-		// Pastikan token JWT berasal dari tanggal hari ini
+		// Ensure the token was issued on the current calendar date
 		today := time.Now().Format("2006-01-02")
 		if loginDate, ok := claims["login_date"].(string); !ok || loginDate != today {
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 				"success": false,
-				"message": "Sesi hari sebelumnya telah berakhir. Silakan login menggunakan token hari ini.",
+				"message": "Session expired. Daily tokens are invalidated at midnight.",
 			})
 		}
 

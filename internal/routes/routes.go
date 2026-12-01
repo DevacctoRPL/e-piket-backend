@@ -11,8 +11,9 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/recover"
 )
 
+// SetupRoutes registers global middleware, API groupings, and handler bindings.
 func SetupRoutes(app *fiber.App) {
-	// Global Middlewares
+	// Global middleware stack
 	app.Use(helmet.New())
 	app.Use(logger.New())
 	app.Use(recover.New())
@@ -22,7 +23,7 @@ func SetupRoutes(app *fiber.App) {
 		AllowMethods: []string{"GET, POST, PUT, DELETE, OPTIONS"},
 	}))
 
-	// Base welcome route
+	// Root service information endpoint
 	app.Get("/", func(c fiber.Ctx) error {
 		return c.Status(fiber.StatusOK).JSON(fiber.Map{
 			"app":     "e-piket-be",
@@ -31,32 +32,36 @@ func SetupRoutes(app *fiber.App) {
 		})
 	})
 
-	// Handlers
+	// Handlers initialization
 	healthHandler := handlers.NewHealthHandler()
 	authHandler := handlers.NewAuthHandler()
 	userHandler := handlers.NewUserHandler()
 	kehadiranGuruHandler := handlers.NewKehadiranGuruHandler()
 	jamKosongHandler := handlers.NewJamKosongHandler()
+	siswaHandler := handlers.NewSiswaHandler()
 
-	// Health check
+	// Launch background presence polling worker
+	siswaHandler.StartBackgroundWorker()
+
+	// Health diagnostics endpoint
 	app.Get("/health", healthHandler.Check)
 
-	// API v1 routes
+	// API v1 route grouping
 	api := app.Group("/api/v1")
 
-	// 1. Public API untuk diintegrasikan di Presensi Guru (Diamankan dengan API Key: Header X-API-Key atau ?key=...)
+	// Public endpoints (secured via API Key)
 	public := api.Group("/public")
 	public.Get("/token", middleware.PresensiAPIKeyGuard(), authHandler.GetPublicDailyToken)
 
-	// 2. Auth Routes (Login menggunakan Email + Token 4 Digit Harian)
+	// Authentication endpoints
 	auth := api.Group("/auth")
 	auth.Post("/login", middleware.LoginRateLimiter(), authHandler.Login)
 	auth.Get("/me", middleware.JWTProtected(), authHandler.Me)
 
-	// 3. Page 1 Kiri: Kehadiran Guru (Murni Read-Only GET - Data Dummy)
+	// Page 1: Teacher attendance list
 	api.Get("/kehadiran-guru", kehadiranGuruHandler.GetAll)
 
-	// 4. Page 1 Kanan: CRUD Guru Pengganti / Jam Kosong (Otomatis Reset Harian via kolom tanggal)
+	// Page 1: Vacant class substitute assignments
 	jamKosong := api.Group("/jam-kosong")
 	jamKosong.Get("/", jamKosongHandler.GetAll)
 	jamKosong.Get("/:id", jamKosongHandler.GetByID)
@@ -64,7 +69,13 @@ func SetupRoutes(app *fiber.App) {
 	jamKosong.Put("/:id", jamKosongHandler.Update)
 	jamKosong.Delete("/:id", jamKosongHandler.Delete)
 
-	// 5. Users Routes
+	// Page 3: Student absence records
+	siswa := api.Group("/siswa")
+	siswa.Get("/", siswaHandler.GetAll)
+	siswa.Post("/sync", siswaHandler.SyncManual)
+	siswa.Put("/:id", siswaHandler.UpdateKeterangan)
+
+	// User management endpoints
 	users := api.Group("/users", middleware.JWTProtected())
 	users.Get("/", userHandler.GetAll)
 	users.Post("/", userHandler.Create)

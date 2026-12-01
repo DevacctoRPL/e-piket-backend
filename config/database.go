@@ -14,11 +14,12 @@ import (
 	"gorm.io/gorm/logger"
 )
 
+// DB holds the active GORM database connection instance.
 var DB *gorm.DB
 
-const tokenCharset = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // Huruf kapital & angka (tanpa O/0/I/1 yang membingungkan)
+const tokenCharset = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // Unambiguous uppercase alphanumeric charset
 
-// GenerateRandomToken menghasilkan 4 karakter acak secara kriptografis (crypto/rand)
+// GenerateRandomToken generates a cryptographically secure random alphanumeric string of specified length.
 func GenerateRandomToken(length int) (string, error) {
 	result := make([]byte, length)
 	charsetLen := big.NewInt(int64(len(tokenCharset)))
@@ -33,7 +34,7 @@ func GenerateRandomToken(length int) (string, error) {
 	return string(result), nil
 }
 
-// GetOrCreateTodayToken mengambil token hari ini, atau membuat baru jika belum ada
+// GetOrCreateTodayToken retrieves the daily access token for today, or generates a new one if not yet present.
 func GetOrCreateTodayToken(db *gorm.DB) (*models.DailyToken, error) {
 	today := time.Now().Format("2006-01-02")
 
@@ -64,6 +65,7 @@ func GetOrCreateTodayToken(db *gorm.DB) (*models.DailyToken, error) {
 	return &dailyToken, nil
 }
 
+// ConnectDB establishes a connection pool to MySQL and executes schema migrations.
 func ConnectDB(cfg *Config) *gorm.DB {
 	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
 		cfg.DBUser,
@@ -82,38 +84,39 @@ func ConnectDB(cfg *Config) *gorm.DB {
 		Logger: logger.Default.LogMode(gormLogLevel),
 	})
 	if err != nil {
-		log.Fatalf("Gagal terhubung ke MySQL database: %v", err)
+		log.Fatalf("Database connection failure: %v", err)
 	}
 
 	sqlDB, err := db.DB()
 	if err != nil {
-		log.Fatalf("Gagal mendapatkan database instance: %v", err)
+		log.Fatalf("Failed to retrieve generic database object: %v", err)
 	}
 
 	sqlDB.SetMaxIdleConns(10)
 	sqlDB.SetMaxOpenConns(100)
 	sqlDB.SetConnMaxLifetime(time.Hour)
 
-	log.Println("Berhasil terhubung ke database MySQL!")
+	log.Println("MySQL database connection established.")
 
-	// Auto Migration
+	// Execute automated schema migrations
 	err = db.AutoMigrate(
 		&models.User{},
 		&models.DailyToken{},
 		&models.JamKosong{},
+		&models.StudentAbsence{},
 	)
 	if err != nil {
-		log.Printf("Peringatan: Gagal menjalankan auto-migrate: %v", err)
+		log.Printf("Schema migration warning: %v", err)
 	} else {
-		log.Println("Database AutoMigrate berhasil dijalankan.")
+		log.Println("Database schema migrations verified.")
 	}
 
-	// Seeder Akun Default (smkpluspenus@gmail.com)
+	// Seed default administrator account if table is empty
 	seedDefaultUser(db)
 
-	// Pastikan token hari ini sudah ter-generate saat server nyala
+	// Ensure today's token is initialized on server startup
 	if tokenData, err := GetOrCreateTodayToken(db); err == nil {
-		log.Printf("🔑 Token Piket Hari Ini (%s): %s", tokenData.Tanggal, tokenData.Token)
+		log.Printf("🔑 Today's Access Token (%s): %s", tokenData.Tanggal, tokenData.Token)
 	}
 
 	DB = db
@@ -130,9 +133,9 @@ func seedDefaultUser(db *gorm.DB) {
 			Role:  "guru_piket",
 		}
 		if err := db.Create(&newUser).Error; err != nil {
-			log.Printf("Gagal membuat akun default: %v", err)
+			log.Printf("Failed to seed default account: %v", err)
 		} else {
-			log.Printf("✅ Akun default berhasil dibuat: %s", defaultEmail)
+			log.Printf("Default account seeded: %s", defaultEmail)
 		}
 	}
 }

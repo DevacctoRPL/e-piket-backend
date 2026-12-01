@@ -6,12 +6,15 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
+// HealthHandler provides service availability diagnostics.
 type HealthHandler struct{}
 
+// NewHealthHandler constructs a new HealthHandler instance.
 func NewHealthHandler() *HealthHandler {
 	return &HealthHandler{}
 }
 
+// Check returns the operational status of the HTTP server and MySQL connectivity.
 func (h *HealthHandler) Check(c fiber.Ctx) error {
 	dbStatus := "connected"
 	if config.DB != nil {

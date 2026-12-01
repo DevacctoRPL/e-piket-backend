@@ -7,20 +7,23 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
+// KehadiranGuruHandler serves teacher attendance status summaries.
 type KehadiranGuruHandler struct{}
 
+// NewKehadiranGuruHandler constructs a new KehadiranGuruHandler instance.
 func NewKehadiranGuruHandler() *KehadiranGuruHandler {
 	return &KehadiranGuruHandler{}
 }
 
+// DummyTeacherAttendance represents an individual teacher's daily attendance entry.
 type DummyTeacherAttendance struct {
 	ID       int    `json:"id"`
 	NamaGuru string `json:"nama_guru"`
-	Status   string `json:"status"` // "Hadir" atau "Tidak Hadir"
+	Status   string `json:"status"` // "Hadir" or "Tidak Hadir"
 	Tanggal  string `json:"tanggal"`
 }
 
-// GetAll mengembalikan data dummy kehadiran guru hari ini (Read-Only, menunggu API Presensi Guru selesai)
+// GetAll serves today's teacher attendance list with optional name search and status filters.
 func (h *KehadiranGuruHandler) GetAll(c fiber.Ctx) error {
 	today := time.Now().Format("2006-01-02")
 

@@ -13,30 +13,33 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
+// AuthHandler handles authentication operations and token distribution.
 type AuthHandler struct{}
 
+// NewAuthHandler constructs a new AuthHandler instance.
 func NewAuthHandler() *AuthHandler {
 	return &AuthHandler{}
 }
 
+// LoginInput defines the expected payload for teacher login.
 type LoginInput struct {
 	Email string `json:"email"`
 	Token string `json:"token"`
 }
 
-// GetPublicDailyToken mengembalikan token 4 digit aktif hari ini untuk diintegrasikan ke Presensi Guru
+// GetPublicDailyToken provides today's 4-character token for external integration with the Smart Presence client.
 func (h *AuthHandler) GetPublicDailyToken(c fiber.Ctx) error {
 	dailyToken, err := config.GetOrCreateTodayToken(config.DB)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"success": false,
-			"message": "Gagal menyiapkan token harian",
+			"message": "Failed to prepare daily token",
 		})
 	}
 
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
 		"success": true,
-		"message": "Token harian piket aktif",
+		"message": "Daily access token active",
 		"data": fiber.Map{
 			"tanggal":      dailyToken.Tanggal,
 			"token":        dailyToken.Token,
@@ -45,13 +48,13 @@ func (h *AuthHandler) GetPublicDailyToken(c fiber.Ctx) error {
 	})
 }
 
-// Login memverifikasi email smkpluspenus@gmail.com + token 4 digit hari ini
+// Login authenticates the school account against the active daily access token.
 func (h *AuthHandler) Login(c fiber.Ctx) error {
 	var input LoginInput
 	if err := c.Bind().JSON(&input); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"success": false,
-			"message": "Format JSON tidak valid",
+			"message": "Invalid JSON payload",
 		})
 	}
 
@@ -61,7 +64,7 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 	if email == "" || inputToken == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"success": false,
-			"message": "Email dan token 4 digit wajib diisi",
+			"message": "Email and token are required",
 		})
 	}
 
@@ -69,38 +72,35 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 		middleware.RecordFailedLogin(c.IP())
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 			"success": false,
-			"message": "Email atau token harian tidak valid",
+			"message": "Invalid credentials",
 		})
 	}
 
-	// 1. Cari user berdasarkan email
 	var user models.User
 	userErr := config.DB.Where("email = ?", email).First(&user).Error
 
-	// 2. Ambil token aktif hari ini
 	dailyToken, tokenErr := config.GetOrCreateTodayToken(config.DB)
 	if tokenErr != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"success": false,
-			"message": "Terjadi kesalahan sistem saat memverifikasi token",
+			"message": "Internal error verifying token",
 		})
 	}
 
-	// 3. Bandingkan token secara Constant-Time (mencegah Timing Attack)
+	// Constant-time check against timing side channels
 	tokenMatch := subtle.ConstantTimeCompare([]byte(inputToken), []byte(dailyToken.Token)) == 1
 
 	if userErr != nil || !tokenMatch {
 		middleware.RecordFailedLogin(c.IP())
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 			"success": false,
-			"message": "Email atau token harian salah",
+			"message": "Invalid email or daily token",
 		})
 	}
 
-	// Reset hitungan gagal login karena sudah berhasil
 	middleware.ResetLoginAttempts(c.IP())
 
-	// 4. Buat JWT yang otomatis hangus pada akhir hari ini (23:59:59)
+	// Issue JWT token with expiration constrained to the end of the current day (23:59:59)
 	now := time.Now()
 	endOfDay := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 0, now.Location())
 
@@ -124,13 +124,13 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"success": false,
-			"message": "Gagal membuat sesi login",
+			"message": "Failed to generate authorization token",
 		})
 	}
 
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
 		"success": true,
-		"message": "Login berhasil",
+		"message": "Login successful",
 		"data": fiber.Map{
 			"access_token": signedToken,
 			"tanggal":      dailyToken.Tanggal,
@@ -145,7 +145,7 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 	})
 }
 
-// Me memeriksa profil dan sesi aktif dari JWT token
+// Me returns the authenticated user identity extracted from the verified JWT claims.
 func (h *AuthHandler) Me(c fiber.Ctx) error {
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
 		"success": true,

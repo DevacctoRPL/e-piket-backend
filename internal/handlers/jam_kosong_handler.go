@@ -10,12 +10,15 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
+// JamKosongHandler manages vacant class schedule entries and substitute teacher assignments.
 type JamKosongHandler struct{}
 
+// NewJamKosongHandler constructs a new JamKosongHandler instance.
 func NewJamKosongHandler() *JamKosongHandler {
 	return &JamKosongHandler{}
 }
 
+// JamKosongInput defines the expected payload for creating or editing substitute teacher assignments.
 type JamKosongInput struct {
 	Kelas          string `json:"kelas"`
 	JamKe          string `json:"jam_ke"`
@@ -23,8 +26,7 @@ type JamKosongInput struct {
 	GuruPengganti  string `json:"guru_pengganti"`
 }
 
-// GetAll mengambil data guru pengganti / jam kosong khusus hari ini (otomatis ke-reset tiap pukul 00:00:00)
-// Bisa juga melihat arsip hari sebelumnya dengan parameter ?tanggal=YYYY-MM-DD
+// GetAll retrieves substitute teacher entries filtered by date (defaults to today) and search terms.
 func (h *JamKosongHandler) GetAll(c fiber.Ctx) error {
 	tanggal := strings.TrimSpace(c.Query("tanggal"))
 	if tanggal == "" {
@@ -46,7 +48,7 @@ func (h *JamKosongHandler) GetAll(c fiber.Ctx) error {
 	if err := query.Order("id DESC").Find(&list).Error; err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"success": false,
-			"message": "Gagal mengambil data jam kosong: " + err.Error(),
+			"message": "Failed to retrieve vacant class records: " + err.Error(),
 		})
 	}
 
@@ -58,7 +60,7 @@ func (h *JamKosongHandler) GetAll(c fiber.Ctx) error {
 	})
 }
 
-// GetByID mengambil detail 1 data berdasarkan ID
+// GetByID retrieves a single substitute teacher entry by its primary key.
 func (h *JamKosongHandler) GetByID(c fiber.Ctx) error {
 	id := c.Params("id")
 	var item models.JamKosong
@@ -66,7 +68,7 @@ func (h *JamKosongHandler) GetByID(c fiber.Ctx) error {
 	if err := config.DB.First(&item, id).Error; err != nil {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
 			"success": false,
-			"message": "Data tidak ditemukan",
+			"message": "Record not found",
 		})
 	}
 
@@ -76,13 +78,13 @@ func (h *JamKosongHandler) GetByID(c fiber.Ctx) error {
 	})
 }
 
-// Create menambahkan data guru pengganti / jam kosong baru untuk hari ini
+// Create stores a new substitute teacher assignment for the current date.
 func (h *JamKosongHandler) Create(c fiber.Ctx) error {
 	var input JamKosongInput
 	if err := c.Bind().JSON(&input); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"success": false,
-			"message": "Format JSON tidak valid: " + err.Error(),
+			"message": "Invalid JSON format: " + err.Error(),
 		})
 	}
 
@@ -94,7 +96,7 @@ func (h *JamKosongHandler) Create(c fiber.Ctx) error {
 	if input.Kelas == "" || input.JamKe == "" || input.GuruTidakHadir == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"success": false,
-			"message": "Kelas, jam pelajaran ke, dan guru tidak hadir wajib diisi",
+			"message": "Class, period, and absent teacher are required fields",
 		})
 	}
 
@@ -115,18 +117,18 @@ func (h *JamKosongHandler) Create(c fiber.Ctx) error {
 	if err := config.DB.Create(&item).Error; err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"success": false,
-			"message": "Gagal menyimpan data: " + err.Error(),
+			"message": "Failed to create entry: " + err.Error(),
 		})
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
 		"success": true,
-		"message": "Data guru pengganti berhasil ditambahkan",
+		"message": "Substitute assignment recorded successfully",
 		"data":    item,
 	})
 }
 
-// Update mengubah data guru pengganti / jam kosong berdasarkan ID
+// Update modifies an existing substitute teacher assignment by its primary key.
 func (h *JamKosongHandler) Update(c fiber.Ctx) error {
 	id := c.Params("id")
 	var item models.JamKosong
@@ -134,7 +136,7 @@ func (h *JamKosongHandler) Update(c fiber.Ctx) error {
 	if err := config.DB.First(&item, id).Error; err != nil {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
 			"success": false,
-			"message": "Data tidak ditemukan",
+			"message": "Record not found",
 		})
 	}
 
@@ -142,7 +144,7 @@ func (h *JamKosongHandler) Update(c fiber.Ctx) error {
 	if err := c.Bind().JSON(&input); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"success": false,
-			"message": "Format JSON tidak valid: " + err.Error(),
+			"message": "Invalid JSON format: " + err.Error(),
 		})
 	}
 
@@ -162,18 +164,18 @@ func (h *JamKosongHandler) Update(c fiber.Ctx) error {
 	if err := config.DB.Save(&item).Error; err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"success": false,
-			"message": "Gagal memperbarui data: " + err.Error(),
+			"message": "Failed to update record: " + err.Error(),
 		})
 	}
 
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
 		"success": true,
-		"message": "Data berhasil diperbarui",
+		"message": "Record updated successfully",
 		"data":    item,
 	})
 }
 
-// Delete menghapus data guru pengganti / jam kosong berdasarkan ID
+// Delete removes a substitute teacher assignment by its primary key.
 func (h *JamKosongHandler) Delete(c fiber.Ctx) error {
 	id := c.Params("id")
 	var item models.JamKosong
@@ -181,19 +183,19 @@ func (h *JamKosongHandler) Delete(c fiber.Ctx) error {
 	if err := config.DB.First(&item, id).Error; err != nil {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
 			"success": false,
-			"message": "Data tidak ditemukan",
+			"message": "Record not found",
 		})
 	}
 
 	if err := config.DB.Delete(&item).Error; err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"success": false,
-			"message": "Gagal menghapus data: " + err.Error(),
+			"message": "Failed to delete record: " + err.Error(),
 		})
 	}
 
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
 		"success": true,
-		"message": "Data berhasil dihapus",
+		"message": "Record deleted successfully",
 	})
 }
