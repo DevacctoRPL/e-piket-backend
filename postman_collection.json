@@ -1,0 +1,486 @@
+{
+	"info": {
+		"_postman_id": "e-piket-smk-penus-2026",
+		"name": "E-Piket SMK Plus Pelita Nusantara API",
+		"description": "Koleksi API Lengkap untuk Backend E-Piket SMK Plus Pelita Nusantara. Siap diimport ke Postman, Bruno, atau Thunder Client oleh tim Frontend.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:3000",
+			"type": "string"
+		},
+		{
+			"key": "presensi_api_key",
+			"value": "penus2026secret",
+			"type": "string"
+		},
+		{
+			"key": "access_token",
+			"value": "",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "1. Public API (Presensi Guru)",
+			"item": [
+				{
+					"name": "Get Token Harian (Pakai Query ?key=)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/public/token?key={{presensi_api_key}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "public", "token"],
+							"query": [
+								{
+									"key": "key",
+									"value": "{{presensi_api_key}}",
+									"description": "Kunci rahasia dari .env"
+								}
+							]
+						},
+						"description": "Dipanggil oleh sistem Presensi Guru setelah guru tap kehadiran untuk menampilkan token 4 digit harian."
+					}
+				},
+				{
+					"name": "Get Token Harian (Pakai Header X-API-Key)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "X-API-Key",
+								"value": "{{presensi_api_key}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/public/token",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "public", "token"]
+						},
+						"description": "Alternatif pemanggilan menggunakan HTTP Header X-API-Key."
+					}
+				}
+			]
+		},
+		{
+			"name": "2. Autentikasi (Login E-Piket)",
+			"item": [
+				{
+					"name": "Login E-Piket (Email + Token 4 Digit)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();",
+									"if (jsonData.success && jsonData.data && jsonData.data.access_token) {",
+									"    pm.collectionVariables.set('access_token', jsonData.data.access_token);",
+									"    console.log('Access token berhasil disimpan otomatis!');",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"smkpluspenus@gmail.com\",\n  \"token\": \"QPJF\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/auth/login",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "auth", "login"]
+						},
+						"description": "Login menggunakan email sekolah dan token 4 digit hari ini. Token akses (JWT) otomatis tersimpan di variable collection."
+					}
+				},
+				{
+					"name": "Cek Profil User / Sesi Aktif (/me)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/auth/me",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "auth", "me"]
+						},
+						"description": "Memeriksa profil user yang sedang login dengan Bearer JWT token."
+					}
+				}
+			]
+		},
+		{
+			"name": "3. Page 1 Kiri — Kehadiran Guru",
+			"item": [
+				{
+					"name": "Get Semua Kehadiran Guru Hari Ini",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/kehadiran-guru",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "kehadiran-guru"]
+						},
+						"description": "Menampilkan daftar guru piket & pengajar yang hadir dan tidak hadir hari ini beserta summary."
+					}
+				},
+				{
+					"name": "Filter Guru Hadir Saja",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/kehadiran-guru?status=Hadir",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "kehadiran-guru"],
+							"query": [
+								{
+									"key": "status",
+									"value": "Hadir"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Filter Guru Tidak Hadir Saja",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/kehadiran-guru?status=Tidak+Hadir",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "kehadiran-guru"],
+							"query": [
+								{
+									"key": "status",
+									"value": "Tidak+Hadir"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Cari Nama Guru",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/kehadiran-guru?search=Agus",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "kehadiran-guru"],
+							"query": [
+								{
+									"key": "search",
+									"value": "Agus"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "4. Page 1 Kanan — Jam Kosong & Guru Pengganti",
+			"item": [
+				{
+					"name": "Get Jam Kosong Hari Ini (Auto-Reset)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/jam-kosong",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "jam-kosong"]
+						},
+						"description": "Menampilkan daftar jam kosong khusus hari ini (otomatis kosong kembali setiap pukul 00:00:00)."
+					}
+				},
+				{
+					"name": "Get Arsip Jam Kosong Hari Kemarin",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/jam-kosong?tanggal=2026-11-29",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "jam-kosong"],
+							"query": [
+								{
+									"key": "tanggal",
+									"value": "2026-11-29",
+									"description": "Format YYYY-MM-DD"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Tambah Guru Pengganti / Jam Kosong",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"kelas\": \"XI RPL 2\",\n  \"jam_ke\": \"Jam ke 1 - 2\",\n  \"guru_tidak_hadir\": \"Siti Aminah, S.Kom\",\n  \"guru_pengganti\": \"Agus Septiano, S.Pd\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/jam-kosong",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "jam-kosong"]
+						},
+						"description": "Jika guru_pengganti dikosongkan, sistem otomatis mengisinya dengan 'Belum Ada'."
+					}
+				},
+				{
+					"name": "Detail Jam Kosong by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/jam-kosong/1",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "jam-kosong", "1"]
+						}
+					}
+				},
+				{
+					"name": "Edit Guru Pengganti / Jam Kosong",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"guru_pengganti\": \"Budi Santoso, M.Pd\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/jam-kosong/1",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "jam-kosong", "1"]
+						}
+					}
+				},
+				{
+					"name": "Hapus Jam Kosong",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/jam-kosong/1",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "jam-kosong", "1"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "5. Page 3 — Absensi Siswa Tidak Hadir",
+			"item": [
+				{
+					"name": "Get Siswa Tidak Hadir Hari Ini (1 Tabel + Summary)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/siswa?page=1&limit=20",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "siswa"],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "limit",
+									"value": "20"
+								}
+							]
+						},
+						"description": "Menampilkan 1 tabel terpadu siswa tidak hadir hari ini lengkap dengan kartu summary (Total, PKL, Sakit, Izin, Alfa, Dispen). Background worker aktif 5 detik auto-hapus siswa yang baru scan QR."
+					}
+				},
+				{
+					"name": "Filter Status / Keterangan (Contoh: PKL)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/siswa?keterangan=PKL",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "siswa"],
+							"query": [
+								{
+									"key": "keterangan",
+									"value": "PKL",
+									"description": "Pilihan: PKL, Sakit, Izin, Alfa, Dispen, atau -"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Filter Status / Keterangan (Contoh: Sakit)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/siswa?keterangan=Sakit",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "siswa"],
+							"query": [
+								{
+									"key": "keterangan",
+									"value": "Sakit"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Search Siswa (Nama / Kelas / NISN / No HP Ortu)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/siswa?search=RPL",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "siswa"],
+							"query": [
+								{
+									"key": "search",
+									"value": "RPL",
+									"description": "Bisa cari nama siswa, nama kelas, nisn, atau no hp ortu"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Filter Kelas Tertentu",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/siswa?kelas=XI+RPL-2",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "siswa"],
+							"query": [
+								{
+									"key": "kelas",
+									"value": "XI+RPL-2"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Cek Rekap Hari Kemarin (Date Picker Page Siswa)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/siswa?tanggal=2026-11-29",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "siswa"],
+							"query": [
+								{
+									"key": "tanggal",
+									"value": "2026-11-29",
+									"description": "Format YYYY-MM-DD"
+								}
+							]
+						},
+						"description": "Menampilkan rekap arsip siswa tidak hadir untuk tanggal kemarin."
+					}
+				},
+				{
+					"name": "Edit Keterangan Siswa (Lokal DB E-Piket)",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"keterangan\": \"Sakit\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/siswa/1",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "siswa", "1"]
+						},
+						"description": "Guru piket mengubah keterangan siswa (Sakit, Izin, Alfa, Dispen, PKL). Murni mengupdate database lokal E-Piket tanpa menyentuh Smart Presence."
+					}
+				},
+				{
+					"name": "Tandai Siswa Hadir (Otomatis Dihapus dari Daftar)",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"keterangan\": \"Hadir\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/siswa/1",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "siswa", "1"]
+						},
+						"description": "Jika guru piket menandai siswa dengan keterangan 'Hadir', siswa otomatis terhapus dari daftar tidak hadir."
+					}
+				},
+				{
+					"name": "Sinkronisasi Manual dari Smart Presence",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/siswa/sync",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "siswa", "sync"]
+						},
+						"description": "Memicu sinkronisasi manual jika ingin menarik pembaruan data tanpa menimpa keterangan yang sudah diedit guru piket."
+					}
+				}
+			]
+		}
+	]
+}
